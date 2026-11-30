@@ -85,21 +85,15 @@ public class SecurityConfig {
                         // ========================================
                         // 健康檢查和监控
                         .pathMatchers("/tymg/health/**").permitAll()
-                        .pathMatchers("/tymg/actuator/**").permitAll()
+                        // 探針只需 health；metrics/prometheus/info 與 API 文件僅限 manage-users（2026-11-30 安全修復）
+                        .pathMatchers("/tymg/actuator/health", "/tymg/actuator/health/**").permitAll()
+                        .pathMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .pathMatchers("/health/**").permitAll() // 內部探針對應路徑
-                        .pathMatchers("/actuator/**").permitAll() // 內部探針對應路徑
-
-                        // Swagger UI 和 API 文档
-                        .pathMatchers("/tymg/swagger-ui/**").permitAll()
-                        .pathMatchers("/tymg/v3/api-docs/**").permitAll()
-                        .pathMatchers("/tymg/webjars/**").permitAll()
-                        .pathMatchers("/tymg/api-docs/**").permitAll()
-                        // SpringDoc 默认路径（不带 /tymg 前缀）
-                        .pathMatchers("/swagger-ui/**").permitAll()
-                        .pathMatchers("/swagger-ui.html").permitAll()
-                        .pathMatchers("/swagger-ui/index.html").permitAll()
-                        .pathMatchers("/v3/api-docs/**").permitAll()
-                        .pathMatchers("/webjars/**").permitAll()
+                        .pathMatchers("/tymg/actuator/**", "/actuator/**",
+                                "/tymg/swagger-ui/**", "/tymg/swagger-ui.html", "/tymg/v3/api-docs/**",
+                                "/tymg/webjars/**", "/tymg/api-docs/**",
+                                "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/webjars/**")
+                        .access(KeycloakAdminAuthorization::check)
 
                         // Keycloak OAuth endpoints
                         .pathMatchers("/tymg/keycloak/**").permitAll()

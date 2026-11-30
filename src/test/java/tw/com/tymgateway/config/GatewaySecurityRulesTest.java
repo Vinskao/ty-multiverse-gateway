@@ -2,6 +2,8 @@ package tw.com.tymgateway.config;
 
 import static org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt;
 
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -85,7 +87,8 @@ class GatewaySecurityRulesTest {
                 Arguments.of("POST", "/tymg/ckeditor/get-content"), Arguments.of("GET", "/tymg/ckeditor/x"),
                 Arguments.of("GET", "/tymg/health/consumer"), Arguments.of("GET", "/tymg/actuator/health"),
                 Arguments.of("GET", "/tymg/keycloak/redirect"), Arguments.of("POST", "/tymg/keycloak/introspect"),
-                Arguments.of("GET", "/tymg/auth/visitor"), Arguments.of("GET", "/tymg/swagger-ui/index.html"),
+                Arguments.of("GET", "/tymg/auth/visitor"),
+                Arguments.of("GET", "/tymg/actuator/health/liveness"), Arguments.of("GET", "/actuator/health/readiness"),
                 Arguments.of("GET", "/tymg/learn/public/topics"),
                 Arguments.of("POST", "/tymg/learn/public/topics/q/session"),
                 Arguments.of("OPTIONS", "/tymg/people/insert"));
@@ -121,5 +124,43 @@ class GatewaySecurityRulesTest {
     @MethodSource("loginRequiredEndpoints")
     void loginRequiredEndpoint_Should_Return401_When_Anonymous(String method, String path) {
         call(method, path, false).expectStatus().isUnauthorized();
+    }
+
+    /** Monitoring and API docs: Keycloak role manage-users only (realm or client role). Health stays public for probes. */
+    static Stream<Arguments> adminEndpoints() {
+        return Stream.of(
+                Arguments.of("GET", "/tymg/actuator/prometheus"), Arguments.of("GET", "/tymg/actuator/metrics"),
+                Arguments.of("GET", "/tymg/actuator/info"), Arguments.of("GET", "/actuator/prometheus"),
+                Arguments.of("GET", "/actuator/metrics/jvm.memory.used"),
+                Arguments.of("GET", "/tymg/swagger-ui/index.html"), Arguments.of("GET", "/tymg/v3/api-docs"),
+                Arguments.of("GET", "/tymg/api-docs/x"), Arguments.of("GET", "/swagger-ui/index.html"),
+                Arguments.of("GET", "/swagger-ui.html"), Arguments.of("GET", "/v3/api-docs/swagger-config"));
+    }
+
+    @ParameterizedTest(name = "anonymous {0} {1} -> 401")
+    @MethodSource("adminEndpoints")
+    void adminEndpoint_Should_Return401_When_Anonymous(String method, String path) {
+        call(method, path, false).expectStatus().isUnauthorized();
+    }
+
+    @ParameterizedTest(name = "plain jwt {0} {1} -> 403")
+    @MethodSource("adminEndpoints")
+    void adminEndpoint_Should_Return403_When_NotAdmin(String method, String path) {
+        call(method, path, true).expectStatus().isForbidden();
+    }
+
+    @ParameterizedTest(name = "realm admin {0} {1} -> 200")
+    @MethodSource("adminEndpoints")
+    void adminEndpoint_Should_PassThrough_When_RealmAdmin(String method, String path) {
+        client.mutateWith(mockJwt().jwt(j -> j.claim("realm_access", Map.of("roles", List.of("manage-users")))))
+                .method(HttpMethod.valueOf(method)).uri(path).exchange().expectStatus().isOk();
+    }
+
+    @ParameterizedTest(name = "client admin {0} {1} -> 200")
+    @MethodSource("adminEndpoints")
+    void adminEndpoint_Should_PassThrough_When_ClientAdmin(String method, String path) {
+        client.mutateWith(mockJwt().jwt(j -> j.claim("resource_access",
+                        Map.of("realm-management", Map.of("roles", List.of("manage-users"))))))
+                .method(HttpMethod.valueOf(method)).uri(path).exchange().expectStatus().isOk();
     }
 }

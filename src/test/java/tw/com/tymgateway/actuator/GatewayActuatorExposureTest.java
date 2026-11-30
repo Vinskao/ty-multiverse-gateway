@@ -22,8 +22,10 @@ class GatewayActuatorExposureTest {
 
     @Test
     void routeManagementEndpoint_Should_NotBeExposed() {
-        client.get().uri("/actuator/gateway/routes").exchange().expectStatus().isNotFound();
-        client.post().uri("/actuator/gateway/refresh").exchange().expectStatus().isNotFound();
+        // Anonymous is now stopped by the admin-only actuator rule (401) before the missing endpoint (404).
+        client.get().uri("/actuator/gateway/routes").exchange().expectStatus().is4xxClientError();
+        client.post().uri("/actuator/gateway/refresh").exchange().expectStatus().is4xxClientError();
+        client.get().uri("/actuator/prometheus").exchange().expectStatus().isUnauthorized();
     }
 
     @Test
