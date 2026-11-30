@@ -227,8 +227,10 @@ public class KeycloakController {
                                             + "&name=" + URLEncoder.encode(name, StandardCharsets.UTF_8)
                                             + "&firstName=" + URLEncoder.encode(firstName, StandardCharsets.UTF_8)
                                             + "&lastName=" + URLEncoder.encode(lastName, StandardCharsets.UTF_8)
-                                            + "&token=" + URLEncoder.encode(accessToken, StandardCharsets.UTF_8)
-                                            + "&refreshToken=" + URLEncoder.encode(refreshToken, StandardCharsets.UTF_8);
+                                            + "&token=" + URLEncoder.encode(accessToken, StandardCharsets.UTF_8);
+                                    // refresh token 不進 URL，只放 HttpOnly cookie
+                                    exchange.getResponse().addCookie(
+                                            RefreshTokenCookie.issue(refreshToken, tokenBody.get("refresh_expires_in")));
                                     
                                     // 如果有 id_token，也傳遞給前端（用於登出時清除 session）
                                     if (idToken != null) {
@@ -285,8 +287,11 @@ public class KeycloakController {
     @CrossOrigin
     @PostMapping("/logout")
     public Mono<org.springframework.http.ResponseEntity<String>> logout(
-            @RequestParam("refreshToken") String refreshToken,
-            @RequestParam(value = "idToken", required = false) String idToken) {
+            @RequestParam(value = "refreshToken", required = false) String legacyRefreshToken,
+            @RequestParam(value = "idToken", required = false) String idToken,
+            ServerWebExchange exchange) {
+        String refreshToken = RefreshTokenCookie.resolve(exchange.getRequest(), legacyRefreshToken);
+        exchange.getResponse().addCookie(RefreshTokenCookie.clear());
         log.info("收到登出請求，refreshToken 長度: {}, idToken: {}", 
                 refreshToken != null ? refreshToken.length() : 0, 
                 idToken != null ? "存在" : "不存在");
@@ -302,7 +307,7 @@ public class KeycloakController {
         bodyParams.add("client_secret", clientSecret);
         bodyParams.add("refresh_token", refreshToken);
 
-        Mono<String> revokeTokenResult = getWebClient()
+        Mono<String> revokeTokenResult = refreshToken == null ? Mono.just("No refresh token to revoke") : getWebClient()
                 .post()
                 .uri(logoutUrl)
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
@@ -383,7 +388,7 @@ public class KeycloakController {
         return exchange.getFormData()
                 .flatMap(formData -> {
                     String token = formData.getFirst("token");
-                    String refreshToken = formData.getFirst("refreshToken");
+                    String refreshToken = RefreshTokenCookie.resolve(exchange.getRequest(), formData.getFirst("refreshToken"));
                     
                     if (token == null || token.isEmpty()) {
                         log.error("Token 參數缺失");
@@ -392,11 +397,12 @@ public class KeycloakController {
                                 .body("Required parameter 'token' is not present."));
                     }
                     
-                    return introspectTokenInternal(token, refreshToken);
+                    return introspectTokenInternal(exchange, token, refreshToken);
                 });
     }
     
     private Mono<org.springframework.http.ResponseEntity<?>> introspectTokenInternal(
+            ServerWebExchange exchange,
             String token,
             String refreshToken) {
 
@@ -475,8 +481,14 @@ public class KeycloakController {
                                                 .status(HttpStatus.UNAUTHORIZED)
                                                 .body(ErrorCode.TOKEN_REFRESH_FAILED.getMessage()));
                                     }
-                                    // 回傳新的 access token 及相關資訊
-                                    return Mono.just(org.springframework.http.ResponseEntity.ok(refreshResult));
+                                    // 新 refresh token（rotation）寫回 HttpOnly cookie，body 不再帶給瀏覽器
+                                    Object rotated = refreshResult.get("refresh_token");
+                                    if (rotated instanceof String rotatedToken && !rotatedToken.isBlank()) {
+                                        exchange.getResponse().addCookie(RefreshTokenCookie.issue(
+                                                rotatedToken, refreshResult.get("refresh_expires_in")));
+                                    }
+                                    return Mono.just(org.springframework.http.ResponseEntity
+                                            .ok(RefreshTokenCookie.withoutRefreshToken(refreshResult)));
                                 });
                     }
 
@@ -487,6 +499,7 @@ public class KeycloakController {
                 })
                 .onErrorResume(e -> {
                     if (e instanceof TokenRefreshFailedException) {
+                        exchange.getResponse().addCookie(RefreshTokenCookie.clear());
                         // refresh token 失效 → 回乾淨的 401，讓前端走「清除狀態 + 重新登入」流程
                         return Mono.just(org.springframework.http.ResponseEntity
                                 .status(HttpStatus.UNAUTHORIZED)
