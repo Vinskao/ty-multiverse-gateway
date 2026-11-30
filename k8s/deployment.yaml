@@ -33,11 +33,23 @@ spec:
       labels:
         app: ty-multiverse-gateway
     spec:
+      # Pod 最小權限：不呼叫 Kubernetes API，故不掛 SA token；非 root（2026-11-30 已在叢集驗證）
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
       imagePullSecrets:
       - name: dockerhub-credentials
       # Removed node affinity to allow scheduling on nodes with free resources
       containers:
       - name: gateway
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
         image: papakao/ty-multiverse-gateway:latest
         imagePullPolicy: Always
         ports:
