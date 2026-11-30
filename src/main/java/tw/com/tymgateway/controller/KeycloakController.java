@@ -20,11 +20,13 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 
 import reactor.core.publisher.Mono;
 import tw.com.ty.common.response.ErrorCode;
 import tw.com.ty.common.response.MessageKey;
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.annotation.PostConstruct;
 
 /**
@@ -41,39 +43,6 @@ public class KeycloakController {
     private String frontendUrl;
 
     private static final Logger log = LoggerFactory.getLogger(KeycloakController.class);
-    private static final String[] DEBUG_LOG_PATHS = new String[] {
-            "f:\\002-workspace\\ty-multiverse\\.cursor\\debug.log", // workspace absolute (Windows)
-            ".cursor/debug.log" // relative fallback (e.g., different cwd/platform)
-    };
-
-    private String safe(String value) {
-        return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"");
-    }
-
-    private void agentLog(String hypothesisId, String location, String message, String dataJson) {
-        // #region agent log
-        boolean written = false;
-        for (String path : DEBUG_LOG_PATHS) {
-            try {
-                java.io.File file = new java.io.File(path);
-                file.getParentFile().mkdirs();
-                try (java.io.FileWriter fw = new java.io.FileWriter(file, true)) {
-                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\""
-                            + hypothesisId + "\",\"location\":\"" + location + "\",\"message\":\"" + message
-                            + "\",\"data\":" + dataJson + ",\"timestamp\":" + System.currentTimeMillis() + "}\n");
-                }
-                written = true;
-                break;
-            } catch (Exception ignored) {
-                // try next path
-            }
-        }
-        if (!written) {
-            log.warn("agentLog failed to write debug entry for {} {}", hypothesisId, location);
-        }
-        // #endregion
-    }
-
     @Autowired
     private WebClient.Builder webClientBuilder;
 
@@ -108,7 +77,7 @@ public class KeycloakController {
      * 
      * 本方法使用授權碼向 Keycloak 取得存取憑證 (access token) 與更新憑證 (refresh token)，
      * 並呼叫 userinfo 端點以獲取使用者資訊。成功取得資料後，會將使用者名稱、電子郵件、
-     * access token 以及 refresh token 附加至前端 URL 並進行重導向。
+     * access token 附加至前端 URL 並進行重導向。refresh token 透過 HttpOnly cookie 傳送。
      *
      * @param code Keycloak 返回的授權碼
      * @param exchange ServerWebExchange 用於獲取請求 URL 和進行重導向
@@ -127,7 +96,6 @@ public class KeycloakController {
         // 組合 token 請求 URL：Keycloak Token Endpoint
         String tokenUrl = ssoUrl + "/realms/" + realm + "/protocol/openid-connect/token";
 
-        log.info("收到授權碼: {}", code);
         log.info("Client ID: {}", clientId);
         log.info("Client Secret 長度: {}", clientSecret != null ? clientSecret.length() : 0);
         log.info("Token URL: {}", tokenUrl);
@@ -144,15 +112,6 @@ public class KeycloakController {
         log.info("Token 請求參數: client_id={}, grant_type=authorization_code, redirect_uri={}", 
                 clientId, redirectUri);
 
-        agentLog("H1", "KeycloakController.keycloakRedirect", "token_request_params",
-                "{\"realm\":\"" + safe(realm) + "\","
-                        + "\"clientId\":\"" + safe(clientId) + "\","
-                        + "\"secretLength\":" + (clientSecret == null ? 0 : clientSecret.length()) + ","
-                        + "\"redirectUri\":\"" + safe(redirectUri) + "\","
-                        + "\"ssoUrl\":\"" + safe(ssoUrl) + "\","
-                        + "\"grantType\":\"authorization_code\","
-                        + "\"codeLength\":" + (code != null ? code.length() : 0) + "}");
-
         // 使用 WebClient 發送 POST 請求給 Keycloak 的 token endpoint
         return getWebClient()
                 .post()
@@ -160,14 +119,11 @@ public class KeycloakController {
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .body(BodyInserters.fromFormData(tokenParams))
                 .retrieve()
-                .onStatus(status -> status.is4xxClientError() || status.is5xxServerError(), response -> {
-                    log.error("Keycloak token 請求失敗: HTTP {}", response.statusCode());
-                    agentLog("H2", "KeycloakController.keycloakRedirect", "token_error_status",
-                            "{\"status\":\"" + response.statusCode() + "\"}");
-                    return response.bodyToMono(String.class)
-                            .doOnNext(errorBody -> log.error("Keycloak 錯誤響應: {}", errorBody))
-                            .then(Mono.error(new RuntimeException("Keycloak token 請求失敗: " + response.statusCode())));
-                })
+                .onStatus(status -> status.value() == 400, response -> response
+                        .bodyToMono(JsonNode.class)
+                        .filter(error -> "invalid_grant".equals(error.path("error").asText()))
+                        .<Throwable>map(error -> new ResponseStatusException(HttpStatus.BAD_REQUEST))
+                        .switchIfEmpty(Mono.error(new IllegalStateException("Keycloak token request rejected"))))
                 .bodyToMono(new org.springframework.core.ParameterizedTypeReference<Map<String, Object>>() {})
                 .flatMap(tokenBody -> {
                     if (tokenBody == null) {
@@ -253,24 +209,15 @@ public class KeycloakController {
                                 }
                             });
                 })
-                .onErrorResume(e -> {
-                    agentLog("H3", "KeycloakController.keycloakRedirect", "token_error_caught",
-                            "{\"exception\":\"" + safe(e.getClass().getSimpleName()) + "\","
-                                    + "\"message\":\"" + safe(e.getMessage()) + "\"}");
-                    // 若有任何錯誤，記錄詳細錯誤信息
-                    if (e instanceof org.springframework.web.reactive.function.client.WebClientRequestException) {
-                        log.error("Keycloak 請求錯誤: {}", e.getMessage());
-                        log.error("請求 URL: {}", tokenUrl);
-                        log.error("錯誤類型: {}", e.getClass().getSimpleName());
-                    } else if (e instanceof org.springframework.web.reactive.function.client.WebClientResponseException) {
-                        org.springframework.web.reactive.function.client.WebClientResponseException responseEx = 
-                            (org.springframework.web.reactive.function.client.WebClientResponseException) e;
-                        log.error("Keycloak 響應錯誤: HTTP {} - {}", 
-                                responseEx.getStatusCode(), responseEx.getResponseBodyAsString());
+                .onErrorResume(error -> {
+                    HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
+                    if (error instanceof ResponseStatusException rejected
+                            && rejected.getStatusCode().equals(HttpStatus.BAD_REQUEST)) {
+                        status = HttpStatus.BAD_REQUEST;
                     } else {
-                        log.error("處理 OAuth 重定向時發生錯誤", e);
+                        log.error("Keycloak callback failed: {}", error.getClass().getSimpleName());
                     }
-                    exchange.getResponse().setStatusCode(HttpStatus.INTERNAL_SERVER_ERROR);
+                    exchange.getResponse().setStatusCode(status);
                     return exchange.getResponse().setComplete();
                 });
     }
