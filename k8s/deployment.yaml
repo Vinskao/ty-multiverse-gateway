@@ -44,9 +44,16 @@ spec:
       imagePullSecrets:
       - name: dockerhub-credentials
       # Removed node affinity to allow scheduling on nodes with free resources
+      volumes:
+      - name: tmp
+        emptyDir: {}
       containers:
       - name: gateway
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
         securityContext:
+          readOnlyRootFilesystem: true
           allowPrivilegeEscalation: false
           capabilities:
             drop: ["ALL"]
