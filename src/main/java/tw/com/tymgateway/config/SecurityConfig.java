@@ -171,8 +171,23 @@ public class SecurityConfig {
             return decoder;
         }
         var logger = org.slf4j.LoggerFactory.getLogger(JwtPolicyObservation.class);
-        var observer = new JwtPolicyObservation(keycloakAuthServerUrl + "/realms/" + keycloakRealm,
-                observedJwtAudience, reason -> logger.info("jwt_policy_observation reason={}", reason));
-        return token -> decoder.decode(token).map(observer::observe);
+        var observer = new JwtPolicyObservation(keycloakAuthServerUrl + "/realms/" + keycloakRealm, observedJwtAudience,
+                event -> logger.info("jwt_policy_observation reason={} azp={} route={}", event.reason(), event.azp(), event.route()));
+        // The decoder only sees the token; the exchange filter below puts the request into the Reactor context for the route.
+        return token -> decoder.decode(token).flatMap(jwt -> reactor.core.publisher.Mono.deferContextual(context -> {
+            String route = context.<org.springframework.web.server.ServerWebExchange>getOrEmpty(
+                            org.springframework.web.filter.reactive.ServerWebExchangeContextFilter.EXCHANGE_CONTEXT_ATTRIBUTE)
+                    .map(exchange -> JwtPolicyObservation.route(exchange.getRequest().getMethod().name(), exchange.getRequest().getPath().value()))
+                    .orElse("unknown");
+            return reactor.core.publisher.Mono.just(observer.observe(jwt, route));
+        }));
+    }
+
+    /** Only while observing: lets the JWT decoder know which route the token is used on. */
+    @Bean
+    @org.springframework.core.annotation.Order(org.springframework.core.Ordered.HIGHEST_PRECEDENCE)
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "JWT_POLICY_OBSERVE", havingValue = "true")
+    public org.springframework.web.server.WebFilter jwtObservationExchangeContext() {
+        return new org.springframework.web.filter.reactive.ServerWebExchangeContextFilter();
     }
 }
