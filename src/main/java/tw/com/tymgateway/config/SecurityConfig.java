@@ -50,6 +50,12 @@ public class SecurityConfig {
     @Value("${keycloak.realm}")
     private String keycloakRealm;
 
+    @Value("${JWT_POLICY_OBSERVE:false}")
+    private boolean observeJwtPolicy;
+
+    @Value("${JWT_POLICY_EXPECTED_AUDIENCE:}")
+    private String observedJwtAudience;
+
     /**
      * 配置 Security Web Filter Chain
      *
@@ -160,6 +166,13 @@ public class SecurityConfig {
     @Bean
     public ReactiveJwtDecoder reactiveJwtDecoder() {
         String jwkSetUri = keycloakAuthServerUrl + "/realms/" + keycloakRealm + "/protocol/openid-connect/certs";
-        return NimbusReactiveJwtDecoder.withJwkSetUri(jwkSetUri).build();
+        ReactiveJwtDecoder decoder = NimbusReactiveJwtDecoder.withJwkSetUri(jwkSetUri).build();
+        if (!observeJwtPolicy || observedJwtAudience.isBlank()) {
+            return decoder;
+        }
+        var logger = org.slf4j.LoggerFactory.getLogger(JwtPolicyObservation.class);
+        var observer = new JwtPolicyObservation(keycloakAuthServerUrl + "/realms/" + keycloakRealm,
+                observedJwtAudience, reason -> logger.info("jwt_policy_observation reason={}", reason));
+        return token -> decoder.decode(token).map(observer::observe);
     }
 }

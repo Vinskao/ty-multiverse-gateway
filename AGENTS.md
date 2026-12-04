@@ -8,6 +8,8 @@
 - ✅ **必须放在 `/docs`**：所有其他 `.md` 文件（如 `JENKINS_CREDENTIALS.md`、`ARCHITECTURE.md` 等）
 - 📂 **文档目录结构**：`/docs/` 目录下可以创建子目录来组织相关文档
 
+JWT 觀察模式的設定與驗收見 [JWT 授權規則觀察模式](docs/JWT_POLICY_OBSERVATION.md)。
+
 ## Project Overview
 
 TY Multiverse Gateway is a Spring Cloud Gateway application that serves as the unified API entry point for the TY Multiverse system. It provides centralized authentication, rate limiting, circuit breaking, and request routing to backend services.
