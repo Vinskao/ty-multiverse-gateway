@@ -63,6 +63,11 @@ spec:
         - containerPort: 8082
           protocol: TCP
         env:
+        # JWT 授權觀察（只記錄，不改放行/拒絕）；停用改 false。見 docs/JWT_POLICY_OBSERVATION.md
+        - name: JWT_POLICY_OBSERVE
+          value: "true"
+        - name: JWT_POLICY_EXPECTED_AUDIENCE
+          value: "peoplesystem"
         - name: MAYA_SAWA_BASE_URL
           value: "http://maya-sawa"
         - name: SPRING_PROFILES_ACTIVE
