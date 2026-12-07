@@ -19,8 +19,9 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class People {
 
-    private String nameOriginal;
-    private String codeName;
+    private String title;
+    private String codeFirstName;
+    private String codeLastName;
     private String firstName;
     private String lastName;
     private String name;
