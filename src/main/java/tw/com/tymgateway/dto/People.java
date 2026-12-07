@@ -21,6 +21,8 @@ public class People {
 
     private String nameOriginal;
     private String codeName;
+    private String firstName;
+    private String lastName;
     private String name;
     private Integer physicPower;
     private Integer magicPower;
