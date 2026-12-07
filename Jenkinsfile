@@ -345,7 +345,7 @@ EOF
                                         
                                         if [ -n "$DEPLOYMENT_FILE" ]; then
                                             # Update the image tag in deployment.yaml before applying
-                                            sed -i "s|papakao/ty-multiverse-gateway:latest|${DOCKER_IMAGE}:${DOCKER_TAG}|g" ${DEPLOYMENT_FILE}
+                                            sed -i "s|docker.io/papakao/ty-multiverse-gateway:latest|${DOCKER_IMAGE}:${DOCKER_TAG}|g" ${DEPLOYMENT_FILE}
                                             # Always apply full deployment.yaml to ensure all env vars (including RabbitMQ) are applied
                                             kubectl apply -f ${DEPLOYMENT_FILE} -n default
                                         else
