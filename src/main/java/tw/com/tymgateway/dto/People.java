@@ -1,5 +1,6 @@
 package tw.com.tymgateway.dto;
 
+import com.fasterxml.jackson.annotation.JsonSetter;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -41,7 +42,6 @@ public class People {
     private String favoriteFoods;
     private String job;
     private String physics;
-    private String knownAs;
     private String personality;
     private String interest;
     private String likes;
@@ -65,4 +65,9 @@ public class People {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private Long version;
+
+    @JsonSetter("knownAs")
+    public void readLegacyTitle(String value) {
+        if (title == null) title = value;
+    }
 }
