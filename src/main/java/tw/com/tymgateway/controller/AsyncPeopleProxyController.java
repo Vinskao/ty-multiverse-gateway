@@ -111,9 +111,9 @@ public class AsyncPeopleProxyController extends BaseAsyncProxyController {
         logger.info("🔁 Gateway 同步代理請求: /people/insert-multiple, 接收到 {} 個角色", peopleList.size());
         if (!peopleList.isEmpty()) {
             People first = peopleList.get(0);
-            logger.info("🔍 第一個角色數據: name={}, dob={}, race={}, gender={}, job={}, email={}, age={}",
+            logger.info("🔍 第一個角色數據: name={}, dob={}, race={}, gender={}, job={}, email={}",
                     first.getName(), first.getDob(), first.getRace(),
-                    first.getGender(), first.getJob(), first.getEmail(), first.getAge());
+                    first.getGender(), first.getJob(), first.getEmail());
         }
         return proxyAsyncBackendCall(
                 backendWebClient.post().uri("/people/insert-multiple").bodyValue(peopleList),

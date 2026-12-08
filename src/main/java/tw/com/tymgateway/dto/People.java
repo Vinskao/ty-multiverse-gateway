@@ -54,9 +54,7 @@ public class People {
     private String deptName;
     private Integer originArmyId;
     private String originArmyName;
-    private Boolean gaveBirth;
     private String email;
-    private Integer age;
     private String proxy;
     private String baseAttributes;
     private String bonusAttributes;
