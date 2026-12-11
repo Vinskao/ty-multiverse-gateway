@@ -41,6 +41,7 @@ public class People {
     private String combat;
     private String favoriteFoods;
     private String job;
+    private String trait;
     private String physics;
     private String personality;
     private String interest;
