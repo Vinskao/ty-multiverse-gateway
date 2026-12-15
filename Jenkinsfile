@@ -89,6 +89,10 @@ pipeline {
         timestamps()
         disableConcurrentBuilds()
     }
+    parameters {
+        booleanParam(name: 'ROLLBACK_DRILL', defaultValue: false,
+            description: 'Force the post-deploy smoke test to fail, to prove the automatic rollback puts the previous image back.')
+    }
     environment {
         DOCKER_IMAGE = 'docker.io/papakao/ty-multiverse-gateway'
         DOCKER_TAG = "${BUILD_NUMBER}"
@@ -335,6 +339,9 @@ EOF
                                         echo "PUBLIC_FRONTEND_URL=${PUBLIC_FRONTEND_URL}"
                                         echo "REDIS_HOST=${REDIS_HOST}:${REDIS_CUSTOM_PORT}"
 
+                                        # Remember the running image so a failed smoke test can put it back.
+                                        sh scripts/rollback_previous.sh record ty-multiverse-gateway gateway default || true
+
                                         # Update deployment - always apply full deployment.yaml to ensure all env vars are applied
                                         DEPLOYMENT_FILE=""
                                         if [ -f "k8s/deployment.yaml" ]; then
@@ -399,6 +406,29 @@ EOF
                 } // end container
             } // end steps
         } // end stage
+
+        stage('Smoke test production') {
+            steps {
+                container('maven') {
+                    script {
+                        if (params.ROLLBACK_DRILL) {
+                            error('Rollback drill: forcing the smoke test to fail')
+                        }
+                    }
+                    // Read-only: the gateway must be up and must still refuse anonymous callers.
+                    sh 'sh scripts/smoke_check.sh GET https://tymultiverse.cc/tymg/health 200 UP'
+                    sh 'sh scripts/smoke_check.sh GET https://tymultiverse.cc/tymg/auth/user 401'
+                }
+            }
+            post {
+                failure {
+                    // The new version is live but broken: put the previous image back. The build stays red.
+                    container('kubectl') {
+                        sh 'sh scripts/rollback_previous.sh restore ty-multiverse-gateway gateway default'
+                    }
+                }
+            }
+        }
     }
     
     post {
