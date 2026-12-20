@@ -2,7 +2,6 @@ package tw.com.tymgateway.config;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -27,7 +26,7 @@ class MayaRoutingTest {
         registry.add("BACKEND_BASE_URL", () -> "http://localhost:" + upstream.port());
         registry.add("MAYA_SAWA_BASE_URL", () -> "http://localhost:" + upstream.port());
     }
-    @org.springframework.boot.test.mock.mockito.MockBean
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
     org.springframework.security.oauth2.jwt.ReactiveJwtDecoder decoder;
 
     @LocalServerPort int port;
