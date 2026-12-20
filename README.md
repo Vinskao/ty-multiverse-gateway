@@ -39,6 +39,10 @@
 | `/tymg/keycloak/**` | Gateway 自身 `KeycloakController` | Keycloak 登入回呼、登出、introspect |
 | `/tymg/api/request-status/**` | Backend | 異步請求狀態 |
 | `/maya-sawa/**`、`/maya-v2/**`、`/voyeur/**`、`/paprika/**` | maya-sawa | Maya 服務 |
+| `/tymb/health-data/workout-tcx`、`/tymb/health-data/daily-lines` | Backend（經 `ShortcutIngest` 過濾器） | 健康資料上傳，需 `X-Health-Token`，有每分鐘限流 |
+| `/tymb`、`/tymb/**` | Backend | 直通 Backend 公開入口（不改寫路徑） |
+| `/tymg/api/business-processes.bpmn`、`/tymg/api/palais-access.bpmn` | Backend | 業務流程 BPMN |
+| `/tymg/api/gateway.bpmn` | Gateway 自身 `GatewayBpmnController` | Gateway 流程 BPMN |
 
 ## Architecture
 
@@ -48,18 +52,22 @@
 flowchart LR
     Frontend["Frontend (瀏覽器)"]
     Agents["排程 agent / 外部呼叫端"]
+    HealthClient["健康資料上傳端 (X-Health-Token)"]
 
     subgraph GW["ty-multiverse-gateway (Spring Cloud Gateway, WebFlux, :8082)"]
         direction TB
         Security["SecurityConfig - JWT 驗證 (OAuth2 Resource Server)"]
+        JwtObs["JwtPolicyObservation - 授權規則觀察模式 (只記錄)"]
         CorsFilter["GatewayConfig - CorsWebFilter"]
         LogFilter["LoggingGlobalFilter"]
         Routes["YAML 路由 - spring.cloud.gateway.server.webflux.routes"]
+        Shortcut["ShortcutIngestGatewayFilterFactory - token 驗證與限流"]
         AsyncProxy["AsyncPeopleProxyController - AsyncWeaponProxyController"]
         Registry["AsyncResultRegistry"]
         Listener["AsyncResultListener"]
         KeycloakCtl["KeycloakController - /tymg/keycloak/*"]
         Docs["ApiDocsController / SwaggerUiController - springdoc"]
+        Bpmn["GatewayBpmnController - /tymg/api/gateway.bpmn"]
         Actuator["Actuator - health, info, metrics, prometheus"]
     end
 
@@ -71,12 +79,17 @@ flowchart LR
 
     Frontend -- "HTTPS /tymg/**" --> Security
     Agents -- "HTTPS /maya-sawa/** 等" --> Security
+    HealthClient -- "HTTPS /tymb/health-data/*" --> Security
+    Security -.-> JwtObs
     Security --> CorsFilter --> LogFilter
     LogFilter --> Routes
     LogFilter --> AsyncProxy
     LogFilter --> KeycloakCtl
     LogFilter --> Docs
-    Routes -- "HTTP /tymg/* 改寫為 /tymb/*" --> Backend
+    LogFilter --> Bpmn
+    Routes -- "HTTP /tymg/* 改寫為 /tymb/*, /tymb/** 直通" --> Backend
+    Routes -- "health-data 路由" --> Shortcut
+    Shortcut -- "HTTP /tymb/health-data/*" --> Backend
     Routes -- "HTTP /maya-sawa, /maya-v2, /voyeur, /paprika" --> Maya
     AsyncProxy -- "HTTP WebClient, 取得 requestId" --> Backend
     AsyncProxy -- "等待結果" --> Registry
