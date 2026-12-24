@@ -47,7 +47,7 @@ class PeoplePrivacyTest {
     }
 
     private static final Map<String, Object> PERSON = Map.of("name", "Somebody", "email", "somebody@example.test", "dob", "2000-01-01",
-            "heightCm", 170, "boobsSize", "C", "personality", "calm");
+            "pp", "invented", "heightCm", 170, "boobsSize", "C", "personality", "calm");
 
     @MockBean
     private AsyncResultRegistry results;
@@ -78,7 +78,7 @@ class PeoplePrivacyTest {
     @Test
     void visitorsAndMembersGetEverythingButTheEmail() {
         for (WebTestClient viewer : List.of(client, member("user"))) {
-            read(viewer, "/tymg/people/get-all").jsonPath("$[0].email").doesNotHaveJsonPath().jsonPath("$[0].dob").isEqualTo("2000-01-01")
+            read(viewer, "/tymg/people/get-all").jsonPath("$[0].email").doesNotHaveJsonPath().jsonPath("$[0].pp").doesNotHaveJsonPath().jsonPath("$[0].dob").isEqualTo("2000-01-01")
                     .jsonPath("$[0].heightCm").isEqualTo(170).jsonPath("$[0].boobsSize").isEqualTo("C").jsonPath("$[0].personality").isEqualTo("calm");
         }
     }

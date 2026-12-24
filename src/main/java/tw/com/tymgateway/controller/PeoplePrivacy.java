@@ -12,12 +12,13 @@ import reactor.core.publisher.Mono;
 import tw.com.tymgateway.config.KeycloakAdminAuthorization;
 
 /**
- * Character records are public except their email, which only administrators (manage-users) get.
+ * Character records are public except their email, which only administrators (manage-users) get. The sheet's column pp is
+ * confidential too and never sent here; it is listed in case somebody adds it (skill people-data-privacy).
  * The key is left out instead of emptied, so the editing page can tell an incomplete record from an empty field.
  */
 final class PeoplePrivacy {
 
-    static final Set<String> CONFIDENTIAL = Set.of("email");
+    static final Set<String> CONFIDENTIAL = Set.of("email", "pp");
 
     private PeoplePrivacy() {
     }
