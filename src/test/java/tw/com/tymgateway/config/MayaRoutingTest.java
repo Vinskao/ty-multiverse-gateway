@@ -60,6 +60,23 @@ class MayaRoutingTest {
                     .expectBody().consumeWith(result -> org.assertj.core.api.Assertions.assertThat(result.getResponseBody()).isEqualTo(payload));
         }
     }
+    /** Cluster services call these on the Maya service directly; from outside they must look like they do not exist. */
+    @Test void hidesMayaInternalEndpointsFromOutside() {
+        WebTestClient client = WebTestClient.bindToServer().baseUrl("http://localhost:" + port).responseTimeout(Duration.ofSeconds(20)).build();
+        for (String path : new String[]{"/maya-sawa/market/internal", "/maya-sawa/market/internal/usage", "/maya-sawa/market/internal/portfolio/history?limit=1",
+                "/maya-sawa/runpod/internal/cost", "/maya-sawa/market/%69nternal/usage", "/maya-sawa/%6D%61rket/internal/usage"}) {
+            for (var method : new org.springframework.http.HttpMethod[]{org.springframework.http.HttpMethod.GET, org.springframework.http.HttpMethod.POST}) {
+                client.method(method).uri(java.net.URI.create("http://localhost:" + port + path))
+                        .header("X-Internal-Secret", "guess").exchange()
+                        .expectStatus().isNotFound()
+                        .expectHeader().doesNotExist("X-Upstream-Path");
+            }
+        }
+        // Neighbours of the blocked paths still reach Maya.
+        for (String path : new String[]{"/maya-sawa/market/internals", "/maya-sawa/market/portfolio", "/maya-sawa/runpod/cost"}) {
+            client.get().uri(path).exchange().expectStatus().isOk().expectHeader().valueEquals("X-Upstream-Path", path);
+        }
+    }
     @Test void forwardsPublicBpmnReadToBackend() {
         WebTestClient client = WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
         client.get().uri("/tymg/api/business-processes.bpmn").exchange()

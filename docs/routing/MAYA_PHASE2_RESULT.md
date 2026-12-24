@@ -7,10 +7,13 @@ flowchart LR
   Client[Browser / schedules / API clients] --> Ingress[New and legacy domain nginx Ingress]
   Ingress --> Gateway[Gateway :8082]
   Gateway --> Maya[Maya ClusterIP :80]
+  Gateway -->|internal paths| Blocked[404]
   SSR[Internal SSR / CronJob / backend] --> Maya
 ```
 
 The existing `maya-sawa-ingress` and `portfolio-api-protected-ingress` names are retained to update host/path rules in place without an admission conflict or deletion gap. Their manifests now belong to Gateway (`k8s/maya-ingress.yaml`); Maya's deployment manifest no longer declares an Ingress. Both new-domain rules remain in the infrastructure repo's `mirror-ingress.yaml`. Every backend now targets Gateway. No Ingress should target the Maya service directly.
+
+Cluster-only paths (`/maya-sawa/market/internal/**`, `/maya-sawa/runpod/internal/**`) answer 404 at Gateway since 2026-12-25: the `maya-internal-blocked` route in `application.yml`, placed above `maya-sawa-routes`. Cluster callers use the Maya service directly and are not affected. A new cluster-only prefix must be added to that route and to `MayaRoutingTest`.
 
 ## 開發方法
 

@@ -44,6 +44,15 @@ spring:
           uri: '${BACKEND_BASE_URL:http://localhost:8080}'
           predicates:
             - Path=/tymb,/tymb/**
+        # Cluster-only Maya endpoints: callers use http://maya-sawa directly, so from outside they answer 404.
+        # Must stay above maya-sawa-routes (first match wins). Kept by MayaRoutingTest.
+        - id: maya-internal-blocked
+          uri: no://op
+          predicates:
+            - Path=/maya-sawa/market/internal/**,/maya-sawa/runpod/internal/**
+          filters:
+            - SetStatus=404
+
         - id: maya-sawa-routes
           uri: '${MAYA_SAWA_BASE_URL:http://maya-sawa}'
           predicates:
