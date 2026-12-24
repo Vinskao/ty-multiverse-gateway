@@ -56,7 +56,7 @@ Maya 依賴：`require_manage_users`、`require_manage_users_request`（擁有�
 
 | 端點 | 疑慮 | 已知呼叫者 |
 |---|---|---|
-| `POST /maya-v2/ask-with-model/`、`POST /qa/query` | 每次呼叫花 OpenAI 費用 | 前端問答（`utils/api.ts`） |
+| `POST /maya-v2/ask-with-model/`、`POST /qa/query` | 每次呼叫花 OpenAI 費用 | 前端問答（`src/components/QABot.astro`） |
 | `POST /maya-v2/add-model/` | 寫入模型設定 | 未知 |
 | `/maya-v2/conversations/**`（含 DELETE、send_message） | 讀寫他人對話 | 未知 |
 | `GET｜DELETE /qa/chat-history/{user_id}`、`/qa/chat-stats/{user_id}`、`/qa/chat-users`、`/maya-v2/qa/chat-history/{session_id}`、`/maya-sawa/qa/chat-history/{session_tail}` | 列出或刪除他人聊天紀錄 | 前端（`qa/chat-history`） |

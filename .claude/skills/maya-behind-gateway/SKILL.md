@@ -1,11 +1,13 @@
 ---
 name: maya-behind-gateway
-description: 讓 Maya Sawa 不對外暴露、只經 ty-multiverse-gateway（Spring Cloud Gateway）進來：新增或修改 Gateway 轉發 Maya 的路由、把 Ingress 從 maya-sawa 切到 gateway、驗證或限流收進 Gateway。排查「改走 Gateway 後 Maya 401／413／504」「上傳大檔失敗」「排程 agent key 被擋」「CORS header 重複」也用。
+description: Maya 只經 Gateway 對外：改轉發路由、Ingress、驗證、限流。用於「經 Gateway 後 Maya 401／413／504」「上傳大檔失敗」「agent key 被擋」「CORS 重複」。
 ---
 
 # Maya 只經 Gateway 對外
 
 完整計畫與階段：`ty-multiverse-gateway/docs/routing/MAYA_BEHIND_GATEWAY_PLAN.md`。動手前先讀，並確認目前在哪個階段。
+
+**目前進度**：階段 2 已在 2026-11-13 上線，新舊網域的 Maya 流量都先到 Gateway；驗證結果、剩餘檢查與回退見 `docs/routing/MAYA_PHASE2_RESULT.md`。下一步是階段 4。
 
 ## 不變的原則
 
@@ -46,23 +48,18 @@ description: 讓 Maya Sawa 不對外暴露、只經 ty-multiverse-gateway（Spri
 - 權限：`ty-multiverse-gateway/src/main/java/tw/com/tymgateway/config/SecurityConfig.java`
 - CORS：`.../config/GatewayConfig.java`
 - Gateway k8s：`ty-multiverse-gateway/k8s/deployment.yaml`（Service `ty-multiverse-gateway-service:8082`）
-- Maya Ingress（舊網域）：`maya-sawa/k8s/deployment.yaml` 的 `maya-sawa-ingress`
+- Maya Ingress（舊網域）：`ty-multiverse-gateway/k8s/maya-ingress.yaml` 的 `maya-sawa-ingress`、`portfolio-api-protected-ingress`；maya-sawa 不再宣告 Ingress
 - 新網域 Ingress：`peoplesystem-terraform-oke/tymultiverse-domain/mirror-ingress.yaml`（`tymcc-maya-sawa`、`tymcc-portfolio-api-protected`）
 
 ## 驗證
 
 - 單元／整合測試（遵守 `tdd-workflow`）：轉發、permitAll、Bearer 不被擋、串流不緩衝、逾時。
-- 叢集內：`ssh oke-node "kubectl exec deploy/ty-multiverse-frontend -- wget -qO- http://ty-multiverse-gateway-service:8082/maya-sawa/<公開GET>"`。
+- 叢集內（連線方式見技能 `oke-deploy-check`）：`kubectl exec deploy/ty-multiverse-frontend -- wget -qO- http://ty-multiverse-gateway-service:8082/maya-sawa/<公開GET>`。
 - 外網：計畫階段 2 的驗證清單。不要為了測試觸發真的社群發文或付費 API。
-- 資源：`ssh oke-node "kubectl top pod"`，Gateway 接近 500m CPU／512Mi 才調整。
+- 資源：`kubectl top pod`，Gateway 接近 500m CPU／512Mi 才調整。
 
 ## 安全
 
 - 不讀、不印 agent key、Keycloak secret 等任何密鑰；密鑰只走 Jenkins credential → K8s secret。
 - 推送：gateway 與 maya-sawa 依各自 repo 的分支慣例；maya-sawa main 即 prod。
 - 切 Ingress（階段 2）是對外行為改變，執行前跟使用者確認。
-
-
-## Phase 2 deployed (2026-11-13)
-
-Legacy ingress manifests now live in gateway `k8s/maya-ingress.yaml` under their existing names, including `portfolio-api-protected-ingress`. Maya deployment no longer declares ingress. Both legacy and new-domain rules target Gateway. See `docs/routing/MAYA_PHASE2_RESULT.md` for verification, remaining checks and rollback.
