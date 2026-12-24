@@ -14,7 +14,7 @@ import reactor.core.publisher.Mono;
  * 管理端點（監控、API 文件）只允許 Keycloak 角色 manage-users：realm_access.roles 或任一 resource_access.*.roles。
  * 匿名由 resource server 回 401，已登入但無此角色回 403。
  */
-final class KeycloakAdminAuthorization {
+public final class KeycloakAdminAuthorization {
 
     static final String ADMIN_ROLE = "manage-users";
 
@@ -28,7 +28,7 @@ final class KeycloakAdminAuthorization {
                 .defaultIfEmpty(new AuthorizationDecision(false));
     }
 
-    static boolean isAdmin(Authentication auth) {
+    public static boolean isAdmin(Authentication auth) {
         if (!(auth instanceof JwtAuthenticationToken jwtAuth)) {
             return false;
         }
