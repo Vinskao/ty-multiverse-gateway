@@ -1,6 +1,6 @@
 # Maya Sawa 只經 Gateway 對外：執行計畫
 
-狀態：計畫（2026-11-13），尚未動工。執行者先讀 skill `maya-behind-gateway`（`.claude/skills/maya-behind-gateway/SKILL.md`）。
+狀態：計畫（2026-11-13），尚未動工。執行者先讀 skill `maya-behind-gateway`（私有 repo `ty-multiverse-skills`）。
 
 ## 目標
 
@@ -77,7 +77,7 @@ flannel 不執行 NetworkPolicy，所以：
 
 ### 階段 4：驗證與限流收進 Gateway
 
-完整端點分類、執行順序與驗收：`.claude/skills/maya-behind-gateway/phase4-endpoints.md`（2026-11-13 盤點）。下列為原始摘要。
+完整端點分類、執行順序與驗收在私有技能 `maya-behind-gateway`（2026-11-13 盤點）。下列為原始摘要。
 
 - Gateway 驗 Keycloak JWT，覆寫外部帶入的 `X-User`／`X-Roles`，Maya 改信任 header。
 - 限流用 `RequestRateLimiter` + 現有 Redis（`application.yml` 已有被註解的 Redis 設定）。
