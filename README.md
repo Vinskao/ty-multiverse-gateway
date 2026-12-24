@@ -140,14 +140,14 @@ Maya ???????????[????](docs/routing/MAYA_BEHIND_GATEWAY_PLAN.md)?
 
 ## 角色資料的機密欄位（2026-12-24）
 
-角色資料可以公開讀取，但 `email` 與 `dob` 只給管理員（`manage-users`）。其他人的回應裡沒有這兩個欄位；身材、個性、戰力照舊公開。
+角色資料可以公開讀取，但 `email` 只給管理員（`manage-users`），其他人的回應裡沒有這個欄位。生日、身材、個性、戰力等其他欄位都公開（使用者 2026-12-24 決定）。
 
 ```mermaid
 flowchart LR
     A[get-all／get-by-name] --> B[backend 與 consumer 取完整資料]
     B --> C{看的人是管理員？}
     C -->|是| D[完整資料]
-    C -->|否或沒登入| E[去掉 email、dob]
+    C -->|否或沒登入| E[去掉 email]
 ```
 
 開發方法：規則在 `controller/PeoplePrivacy.java` 的 `CONFIDENTIAL`，要多藏一個欄位就加在那裡，並補 `PeoplePrivacyTest`。欄位是拿掉而不是清空；更新時缺少的欄位會保留原值，空字串會覆蓋，所以編輯頁不可以送空字串。

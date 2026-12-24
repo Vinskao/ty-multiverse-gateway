@@ -29,7 +29,7 @@ import tw.com.tymgateway.config.SecurityConfig;
 import tw.com.tymgateway.dto.AsyncResultMessage;
 import tw.com.tymgateway.service.AsyncResultRegistry;
 
-/** Anybody may read the characters; email and birthday only go to administrators. Invented data. */
+/** Anybody may read the characters; only the email is kept for administrators. Invented data. */
 @WebFluxTest(controllers = AsyncPeopleProxyController.class)
 @ContextConfiguration(classes = { AsyncPeopleProxyController.class, SecurityConfig.class })
 @Import(PeoplePrivacyTest.Backend.class)
@@ -76,9 +76,9 @@ class PeoplePrivacyTest {
     }
 
     @Test
-    void visitorsAndMembersGetTheCharacterWithoutEmailAndBirthday() {
+    void visitorsAndMembersGetEverythingButTheEmail() {
         for (WebTestClient viewer : List.of(client, member("user"))) {
-            read(viewer, "/tymg/people/get-all").jsonPath("$[0].email").doesNotHaveJsonPath().jsonPath("$[0].dob").doesNotHaveJsonPath()
+            read(viewer, "/tymg/people/get-all").jsonPath("$[0].email").doesNotHaveJsonPath().jsonPath("$[0].dob").isEqualTo("2000-01-01")
                     .jsonPath("$[0].heightCm").isEqualTo(170).jsonPath("$[0].boobsSize").isEqualTo("C").jsonPath("$[0].personality").isEqualTo("calm");
         }
     }
@@ -86,7 +86,7 @@ class PeoplePrivacyTest {
     @Test
     void oneCharacterByNameFollowsTheSameRule() {
         answer(PERSON);
-        read(client, "/tymg/people/get-by-name").jsonPath("$.name").isEqualTo("Somebody").jsonPath("$.email").doesNotHaveJsonPath().jsonPath("$.dob").doesNotHaveJsonPath();
+        read(client, "/tymg/people/get-by-name").jsonPath("$.name").isEqualTo("Somebody").jsonPath("$.email").doesNotHaveJsonPath();
     }
 
     @Test

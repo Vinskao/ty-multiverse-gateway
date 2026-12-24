@@ -12,12 +12,12 @@ import reactor.core.publisher.Mono;
 import tw.com.tymgateway.config.KeycloakAdminAuthorization;
 
 /**
- * Character records are public, their contact and identity data is not: only administrators (manage-users) get it.
- * The keys are left out instead of emptied, so the editing page can tell an incomplete record from an empty field.
+ * Character records are public except their email, which only administrators (manage-users) get.
+ * The key is left out instead of emptied, so the editing page can tell an incomplete record from an empty field.
  */
 final class PeoplePrivacy {
 
-    static final Set<String> CONFIDENTIAL = Set.of("email", "dob");
+    static final Set<String> CONFIDENTIAL = Set.of("email");
 
     private PeoplePrivacy() {
     }
