@@ -42,7 +42,7 @@ TY Multiverse Gateway 采用**混合路由架构**，结合 Spring Cloud Gateway
 ```yaml
 spring:
   cloud:
-    gateway.server.webflux:
+    gateway:
       routes:
         - id: async-request-status-route
           uri: http://localhost:8080

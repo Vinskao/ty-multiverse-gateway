@@ -191,7 +191,7 @@ Gateway 支援兩種環境配置：
 ```yaml
 spring:
   cloud:
-    gateway.server.webflux:
+    gateway:
       httpclient:
         connect-timeout: 10000      # 連接超時
         response-timeout: 30s       # 響應超時
