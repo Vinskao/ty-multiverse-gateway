@@ -7,7 +7,7 @@ spring:
     host: localhost
     port: 5672
     username: admin
-    password: admin123
+    password: ${RABBITMQ_LOCAL_PASSWORD:}
     virtual-host: /
 
 # Backend Service URL - Local environment

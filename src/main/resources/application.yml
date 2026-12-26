@@ -7,7 +7,7 @@ spring:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USERNAME:admin}
-    password: ${RABBITMQ_PASSWORD:admin123}
+    password: ${RABBITMQ_PASSWORD:}
     virtual-host: ${RABBITMQ_VIRTUAL_HOST:/}
   cloud:
     gateway:
@@ -374,7 +374,7 @@ keycloak:
   resource: ${PUBLIC_CLIENT_ID:@BUILD_PUBLIC_CLIENT_ID@}
   clientId: ${PUBLIC_CLIENT_ID:@BUILD_PUBLIC_CLIENT_ID@}
   credentials:
-    secret: ${KEYCLOAK_CREDENTIALS_SECRET:@BUILD_KEYCLOAK_CREDENTIALS_SECRET@}
+    secret: ${KEYCLOAK_CREDENTIALS_SECRET:}
 
 # SpringDoc OpenAPI 配置 for WebFlux
 springdoc:

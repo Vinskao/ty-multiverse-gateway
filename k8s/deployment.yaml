@@ -100,8 +100,8 @@ spec:
         - name: KEYCLOAK_CREDENTIALS_SECRET
           valueFrom:
             secretKeyRef:
-              name: ty-multiverse-gateway-secrets
-              key: KEYCLOAK_CREDENTIALS_SECRET
+              name: site-login-client
+              key: client-secret
         - name: PUBLIC_TYMB_URL
           value: "http://ty-multiverse-backend/tymb"
         - name: HEALTH_INGEST_TOKEN
@@ -130,8 +130,8 @@ spec:
         - name: REDIS_PASSWORD
           valueFrom:
             secretKeyRef:
-              name: ty-multiverse-gateway-secrets
-              key: REDIS_PASSWORD
+              name: redis-secret
+              key: redis-password
         # RabbitMQ 配置 - 使用 K8s 內部服務名稱（寫死）
         - name: RABBITMQ_HOST
           value: "rabbitmq-service"

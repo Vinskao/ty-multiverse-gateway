@@ -197,18 +197,10 @@ EOF
                 container('docker') {
                     script {
                         withCredentials([
-                            usernamePassword(credentialsId: 'dockerhub-credentials', usernameVariable: 'DOCKER_USERNAME', passwordVariable: 'DOCKER_PASSWORD'),
-                            string(credentialsId: 'GITHUB_TOKEN', variable: 'GITHUB_TOKEN')
+                            usernamePassword(credentialsId: 'dockerhub-credentials', usernameVariable: 'DOCKER_USERNAME', passwordVariable: 'DOCKER_PASSWORD')
                         ]) {
                             sh '''
                                 cd "${WORKSPACE}"
-                                
-                                # Verify GitHub token (show first 10 chars for debugging)
-                                if [ -z "${GITHUB_TOKEN}" ]; then
-                                    echo "ERROR: GITHUB_TOKEN is empty!"
-                                    exit 1
-                                fi
-                                echo "GitHub token present (length: ${#GITHUB_TOKEN}, starts with: ${GITHUB_TOKEN:0:10}...)"
                                 
                                 # Docker login with retry mechanism
                                 echo "Attempting Docker login..."
@@ -235,12 +227,10 @@ EOF
                                     exit 1
                                 fi
                                 
-                                # 構建 Docker 鏡像（啟用 BuildKit 與多平台參數，傳遞 GitHub token）
-                                echo "Building Docker image with GitHub token..."
+                                # 構建 Docker 鏡像
+                                echo "Building Docker image..."
                                 docker build \
                                     --build-arg BUILDKIT_INLINE_CACHE=1 \
-                                    --build-arg GITHUB_TOKEN="${GITHUB_TOKEN}" \
-                                    --build-arg GITHUB_USERNAME="Vinskao" \
                                     --cache-from ${DOCKER_IMAGE}:latest \
                                     -t ${DOCKER_IMAGE}:${DOCKER_TAG} \
                                     -t ${DOCKER_IMAGE}:latest \
@@ -294,12 +284,10 @@ EOF
                         string(credentialsId: 'KEYCLOAK_AUTH_SERVER_URL', variable: 'KEYCLOAK_AUTH_SERVER_URL'),
                         string(credentialsId: 'PUBLIC_REALM', variable: 'PUBLIC_REALM'),
                         string(credentialsId: 'PUBLIC_CLIENT_ID', variable: 'PUBLIC_CLIENT_ID'),
-                        string(credentialsId: 'KEYCLOAK_CREDENTIALS_SECRET', variable: 'KEYCLOAK_CREDENTIALS_SECRET'),
                         string(credentialsId: 'PUBLIC_TYMB_URL', variable: 'PUBLIC_TYMB_URL'),
                         string(credentialsId: 'PUBLIC_FRONTEND_URL', variable: 'PUBLIC_FRONTEND_URL'),
                         string(credentialsId: 'REDIS_HOST', variable: 'REDIS_HOST'),
-                        string(credentialsId: 'REDIS_CUSTOM_PORT', variable: 'REDIS_CUSTOM_PORT'),
-                        string(credentialsId: 'REDIS_PASSWORD', variable: 'REDIS_PASSWORD')
+                        string(credentialsId: 'REDIS_CUSTOM_PORT', variable: 'REDIS_CUSTOM_PORT')
                     ]) {
                         withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials', usernameVariable: 'DOCKER_USERNAME', passwordVariable: 'DOCKER_PASSWORD')]) {
                             script {
@@ -364,12 +352,10 @@ EOF
                                           --from-literal=KEYCLOAK_AUTH_SERVER_URL="${KEYCLOAK_AUTH_SERVER_URL}" \
                                           --from-literal=PUBLIC_REALM="${PUBLIC_REALM}" \
                                           --from-literal=PUBLIC_CLIENT_ID="${PUBLIC_CLIENT_ID}" \
-                                          --from-literal=KEYCLOAK_CREDENTIALS_SECRET="${KEYCLOAK_CREDENTIALS_SECRET}" \
                                           --from-literal=PUBLIC_TYMB_URL="${PUBLIC_TYMB_URL}" \
                                           --from-literal=PUBLIC_FRONTEND_URL="${PUBLIC_FRONTEND_URL}" \
                                           --from-literal=REDIS_HOST="${REDIS_HOST}" \
                                           --from-literal=REDIS_CUSTOM_PORT="${REDIS_CUSTOM_PORT}" \
-                                          --from-literal=REDIS_PASSWORD="${REDIS_PASSWORD}" \
                                           -n default --dry-run=client -o yaml | kubectl apply -f -
 
                                         kubectl rollout status deployment/ty-multiverse-gateway -n default --timeout=20m
