@@ -94,7 +94,7 @@ pipeline {
             description: 'Force the post-deploy smoke test to fail, to prove the automatic rollback puts the previous image back.')
     }
     environment {
-        DOCKER_IMAGE = 'docker.io/papakao/ty-multiverse-gateway'
+        DOCKER_IMAGE = 'ghcr.io/vinskao/ty-multiverse-gateway'
         DOCKER_TAG = "${BUILD_NUMBER}"
         K8S_NAMESPACE = 'default'
     }
@@ -197,11 +197,15 @@ EOF
                 container('docker') {
                     script {
                         withCredentials([
-                            usernamePassword(credentialsId: 'dockerhub-credentials', usernameVariable: 'DOCKER_USERNAME', passwordVariable: 'DOCKER_PASSWORD')
+                            usernamePassword(credentialsId: 'dockerhub-credentials', usernameVariable: 'DOCKER_USERNAME', passwordVariable: 'DOCKER_PASSWORD'),
+                            usernamePassword(credentialsId: 'ghcr-credentials', usernameVariable: 'GHCR_USERNAME', passwordVariable: 'GHCR_TOKEN')
                         ]) {
                             sh '''
                                 cd "${WORKSPACE}"
                                 
+                                # Our own images live in GitHub's private registry; Docker Hub is only for base images.
+                                echo "${GHCR_TOKEN}" | docker login ghcr.io -u "${GHCR_USERNAME}" --password-stdin
+
                                 # Docker login with retry mechanism
                                 echo "Attempting Docker login..."
                                 for i in 1 2 3; do
@@ -289,7 +293,8 @@ EOF
                         string(credentialsId: 'REDIS_HOST', variable: 'REDIS_HOST'),
                         string(credentialsId: 'REDIS_CUSTOM_PORT', variable: 'REDIS_CUSTOM_PORT')
                     ]) {
-                        withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials', usernameVariable: 'DOCKER_USERNAME', passwordVariable: 'DOCKER_PASSWORD')]) {
+                        withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials', usernameVariable: 'DOCKER_USERNAME', passwordVariable: 'DOCKER_PASSWORD'),
+                            usernamePassword(credentialsId: 'ghcr-credentials', usernameVariable: 'GHCR_USERNAME', passwordVariable: 'GHCR_TOKEN')]) {
                             script {
                                 try {
                                     sh '''
@@ -310,6 +315,14 @@ EOF
                                           --docker-username="${DOCKER_USERNAME}" \
                                           --docker-password="${DOCKER_PASSWORD}" \
                                           --docker-email="none" \
+                                          -n default \
+                                          --dry-run=client -o yaml | kubectl apply -f -
+
+                                        # Pull secret for our own private images on ghcr.io
+                                        kubectl create secret docker-registry ghcr-credentials \
+                                          --docker-server=ghcr.io \
+                                          --docker-username="${GHCR_USERNAME}" \
+                                          --docker-password="${GHCR_TOKEN}" \
                                           -n default \
                                           --dry-run=client -o yaml | kubectl apply -f -
 
@@ -340,7 +353,7 @@ EOF
                                         
                                         if [ -n "$DEPLOYMENT_FILE" ]; then
                                             # Update the image tag in deployment.yaml before applying
-                                            sed -i "s|docker.io/papakao/ty-multiverse-gateway:latest|${DOCKER_IMAGE}:${DOCKER_TAG}|g" ${DEPLOYMENT_FILE}
+                                            sed -i "s|ghcr.io/vinskao/ty-multiverse-gateway:latest|${DOCKER_IMAGE}:${DOCKER_TAG}|g" ${DEPLOYMENT_FILE}
                                             # Always apply full deployment.yaml to ensure all env vars (including RabbitMQ) are applied
                                             kubectl apply -f ${DEPLOYMENT_FILE} -n default
                                         else

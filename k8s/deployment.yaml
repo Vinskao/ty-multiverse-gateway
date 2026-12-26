@@ -42,6 +42,7 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       imagePullSecrets:
+      - name: ghcr-credentials
       - name: dockerhub-credentials
       # Removed node affinity to allow scheduling on nodes with free resources
       volumes:
@@ -57,7 +58,7 @@ spec:
           allowPrivilegeEscalation: false
           capabilities:
             drop: ["ALL"]
-        image: docker.io/papakao/ty-multiverse-gateway:latest
+        image: ghcr.io/vinskao/ty-multiverse-gateway:latest
         imagePullPolicy: Always
         ports:
         - containerPort: 8082
