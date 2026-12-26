@@ -10,7 +10,10 @@ spring:
     password: ${RABBITMQ_PASSWORD:}
     virtual-host: ${RABBITMQ_VIRTUAL_HOST:/}
   cloud:
-    gateway:
+    gateway.server.webflux:
+      # Every address in X-Forwarded-For that does not match is dropped, the visitor's own too. Only ingress-nginx can
+      # reach the gateway from outside and it writes the header itself, so all are kept (MayaRoutingTest).
+      trusted-proxies: '.*'
       # CORS configuration is handled by CorsWebFilter in GatewayConfig.java
       # Global CORS configuration removed to avoid conflicts
 
@@ -336,7 +339,7 @@ management:
       probes:
         enabled: true
     gateway:
-      enabled: false
+      access: none
   metrics:
     tags:
       application: ${spring.application.name}
