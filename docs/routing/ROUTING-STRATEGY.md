@@ -245,3 +245,7 @@ public class NewModuleController {
 **版本**: 2.0  
 **维护者**: TY Team
 
+
+## Gateway 自己處理的網址
+
+`/tymg/keycloak/**` 由 `KeycloakController` 直接回應，不設路由。不要用 `forward:` 把網址轉回 Gateway 自己的同一個路徑：控制器沒有的網址會再次符合同一條路由，形成無限迴圈。不存在的網址要回 404，由 `MayaRoutingTest` 檢查。
