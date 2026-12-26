@@ -248,18 +248,8 @@ spring:
           filters:
             - RewritePath=/tymg/auth/(?<segment>.*), /tymb/auth/$\{segment}
 
-        # ========================================
-        # Keycloak Routes - Forward to Gateway's own controller
-        # ========================================
-        # Note: This route forwards to Gateway's own KeycloakController (@RequestMapping("/tymg/keycloak"))
-        # The forward: URI forwards to Gateway's own handlers (without /tymg prefix in forward target)
-        # Path rewriting ensures the controller receives the correct path
-        - id: keycloak-routes
-          uri: 'forward:/tymg/keycloak'  # Forward to Gateway's own KeycloakController
-          predicates:
-            - Path=/tymg/keycloak/**
-          filters:
-            - RewritePath=/tymg/keycloak/(?<segment>.*), /tymg/keycloak/$\{segment}
+        # /tymg/keycloak/** has no route: KeycloakController answers it. A route that forwarded it to this gateway's
+        # own address looped without end on any address the controller does not have (MayaRoutingTest).
 
       # Default filters applied to all routes
       default-filters:

@@ -42,6 +42,14 @@ class MayaRoutingTest {
                 .expectHeader().valueEquals("X-Upstream-Path", "/tymb/palais-access/me")
                 .expectHeader().valueEquals("X-Upstream-Auth", "Bearer fixture");
     }
+    /** A route once forwarded these back to the gateway itself without end: one request took the whole service down (2026-12-26). */
+    @Test void anUnknownSignInAddressIsNotFoundInsteadOfForwardedForever() {
+        var jwt = org.springframework.security.oauth2.jwt.Jwt.withTokenValue("fixture").header("alg", "RS256").subject("visitor").build();
+        org.mockito.Mockito.when(decoder.decode("fixture")).thenReturn(Mono.just(jwt));
+        var client = WebTestClient.bindToServer().baseUrl("http://localhost:" + port).responseTimeout(Duration.ofSeconds(5)).build();
+        client.get().uri("/tymg/keycloak/login").exchange().expectStatus().isNotFound();
+        client.get().uri("/tymg/keycloak/login").headers(headers -> headers.setBearerAuth("fixture")).exchange().expectStatus().isNotFound();
+    }
     @AfterAll static void stop() { upstream.disposeNow(); }
     @Test void preservesPathsCredentialsCorsAndLargeStreamingBody() {
         WebTestClient client = WebTestClient.bindToServer().baseUrl("http://localhost:" + port)
